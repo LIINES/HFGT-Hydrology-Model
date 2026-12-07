@@ -18,6 +18,7 @@ Each example differs from the previous one only by the elements it adds; shared 
 0-Data/
   0-RawData/XMLs/                       Instantiated architectures (HFGT toolbox v4.0.8 input)
   0-RawData/XMLs/toolbox-v4.7.6/        The same architectures in the input format of toolbox v4.7.6
+  0-RawData/SysMLs/toolbox-v4.7.6/      The same architectures in SysML v2, converted with toolbox v4.7.6
   1-IntermediateData/HDF5s/             HFGT toolbox v4.0.8 output (incidence tensors and attributes)
   1-IntermediateData/IncidenceTensors/  Incidence matrices exported by the Julia scripts
   2-FinalData/LakeConcentrations/       Figures (sim1_results, sim2_results, sim3_results; PDF and PNG)
@@ -106,6 +107,24 @@ uv run toolbox hfgt-analysis 2_PyHFGTInput_Data/XMLs/LakeLandSimulation1.xml 3_P
 ```
 
 Toolbox v4.7.6 imports `juliacall` at start-up; if it is not installed, `uv pip install juliacall` first.
+
+### SysML v2 versions
+
+`0-Data/0-RawData/SysMLs/toolbox-v4.7.6/` contains the three architectures in SysML v2, converted from the v4.7.6 XML files by the toolbox itself. Toolbox v4.7.6 reads them directly, and they produce incidence tensors identical, entry by entry, to those from the XML files (and so to the v4.0.8 HDF5 files used here):
+
+```bash
+cp <path-to>/HFGT-Hydrology-Model/0-Data/0-RawData/SysMLs/toolbox-v4.7.6/LakeLandSimulation*.sysml 2_PyHFGTInput_Data/SysMLs/
+uv run toolbox hfgt-analysis 2_PyHFGTInput_Data/SysMLs/LakeLandSimulation1.sysml 3_PyHFGT_Output_Data
+```
+
+To convert an XML file yourself, run the conversion in Python rather than setting `outputFileType="sysml"` in the XML (in v4.7.6 that setting passes the analysed model, not the architecture, to the SysML writer, which rejects it):
+
+```python
+import copy
+from hfgt_toolbox.HFGTToolbox import importInputData, exportSysMLFile
+lfes = importInputData("2_PyHFGTInput_Data/XMLs/LakeLandSimulation1.xml")
+exportSysMLFile(copy.deepcopy(lfes).convertLFES2SysMLDict(), "LakeLandSimulation1.sysml")
+```
 
 ## Known limitation of toolbox v4.0.8
 
