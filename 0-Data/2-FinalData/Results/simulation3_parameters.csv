@@ -1,0 +1,9 @@
+element,area_ha,threshold_depth_m,response_time_days,resistance_Pa_s_m3
+Lake 1,30.0,3.0,20.002,56510.0
+Lake 2,40.0,4.0,20.0,42380.0
+Lake 3,50.0,3.5,19.998,33900.0
+Land 1,420.0,0.5,10.0,2018.0
+Land 2,960.0,0.5,10.001,883.0
+Land 3,950.0,0.5,9.998,892.0
+Point 1,10.0,0.5,0.193,1635.0
+Point 2,--,--,--,--
