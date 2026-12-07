@@ -1,7 +1,7 @@
 # generate_time_series.jl
 # Exogenous water and nitrogen inputs for the illustrative simulations
 # Author: Megan S. Harris
-# Date: October 2026
+# Date: October 2026; revised December 2026 (fert_ codes renamed Nload_)
 #
 # All inputs are synthetic but scaled to published regional values:
 #   * Precipitation: 1083 mm/yr, the NOAA NCEI 1991-2020 climate normal for
@@ -14,12 +14,14 @@
 #   * Nitrogen: Chesapeake Bay Program Phase 6 Watershed Model average
 #     edge-of-stream total-nitrogen loading rates by land use (CAST
 #     documentation, Section 2 "Average Loads", 2018), applied mostly in spring.
+#     These are edge-of-stream loads, i.e. what leaves the land, not fertilizer
+#     application rates.
 #
 # Code words (set as CUMinus in the XML input files):
 #   "netprecip"        net water input over the buffer's own surface area
 #   "netprecipDA<k>"   net water input over a contributing area k times the
 #                      buffer's surface area (e.g. "netprecipDA20")
-#   "fert_<landuse>"   nitrogen input at the CAST loading rate for <landuse>
+#   "Nload_<landuse>"  nitrogen load at the CAST edge-of-stream rate for <landuse>
 #
 # Units: water m^3/s, nitrogen g/s (so stored N/V is in g/m^3 = mg/L).
 
@@ -62,8 +64,8 @@ function generate_time_series(code_word, parameters, cap_index;
         ratio = code_word == "netprecip" ? 1.0 : parse(Float64, replace(code_word, "netprecipda" => ""))
         return seasonal_series(WATER_SEASON, parameters) .* (mean_net_rate * buffer_area * ratio)
 
-    elseif startswith(code_word, "fert_")
-        landuse = replace(code_word, "fert_" => "")
+    elseif startswith(code_word, "nload_")
+        landuse = replace(code_word, "nload_" => "")
         annual_g = CAST_TN_KG_HA_YR[landuse] * (buffer_area / 1.0e4) * 1000.0
         season_seconds = (parameters["numOptTimeSteps"] ÷ 4) * parameters["deltaT"]
         return seasonal_series(N_SEASON, parameters) .* (annual_g / season_seconds)
