@@ -3,7 +3,7 @@
 # Every figure shares (A) lake water depth and (B) lake total nitrogen;
 # Simulation 3 adds (C) nitrogen stored on the land segments.
 # Author: Megan S. Harris
-# Date: October 2026
+# Date: October 2026; revised December 2026
 
 using StatsPlots   # re-exports Plots
 
@@ -45,18 +45,19 @@ function save_figure(p, path)
     println("Saved ", path, ".pdf/.png")
 end
 
-"""Simulation 1: Lake 1 depth and TN, discrete HFGT vs continuous CSTR."""
+"""Simulation 1: Lake 1 depth and TN, discrete HFGT vs continuous reference."""
 function plot_simulation1(t, depth_hfgt, depth_cstr, tn_hfgt, tn_cstr, path)
+    # depth_cstr, tn_cstr: continuous-time reference solution (differential-solution.jl)
     c = LAKE_COLORS[1]
     pA = base_panel("(A) Lake 1 water depth", "Depth (m)")
     plot!(pA; ylims = DEPTH_LIMS)
-    plot!(pA, t, depth_cstr; color = INK, linewidth = 1.5, label = "CSTR (continuous)")
+    plot!(pA, t, depth_cstr; color = INK, linewidth = 1.5, label = "Continuous reference")
     wk = weekly(t)
     scatter!(pA, t[wk], depth_hfgt[wk]; color = c, marker = :circle, markersize = 4,
              markerstrokecolor = :white, markerstrokewidth = 0.5, label = "HFGT (discrete)")
     pB = base_panel("(B) Lake 1 total nitrogen", "TN (mg/L)")
     plot!(pB; ylims = (0, 1.25 * maximum(tn_cstr)))       # from zero, with room for the legend
-    plot!(pB, t, tn_cstr; color = INK, linewidth = 1.5, label = "CSTR (continuous)")
+    plot!(pB, t, tn_cstr; color = INK, linewidth = 1.5, label = "Continuous reference")
     scatter!(pB, t[wk], tn_hfgt[wk]; color = c, marker = :circle, markersize = 4,
              markerstrokecolor = :white, markerstrokewidth = 0.5, label = "HFGT (discrete)")
     p = plot(pA, pB; layout = (1, 2), size = (900, 340), left_margin = 6Plots.mm,
