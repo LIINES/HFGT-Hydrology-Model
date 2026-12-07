@@ -1,56 +1,61 @@
 # differential-solution.jl
-# Continuous-time CSTR solution for Simulation 1 (Lake 1 -> Point 1 -> Point 2),
-# written directly from the mass-balance, resistance and complete-mixing equations.
-# Every parameter is read from the same myLFES object used by the discrete HFGT
-# simulation, so the two solutions describe exactly the same system.
+# Continuous-time reference solution for any of the three examples
 # Author: Megan S. Harris
-# Date: October 2026
+# Date: October 2026; revised December 2026 (all examples, linear-reservoir law)
+#
+# The equations are written element by element, as a hydrologist would write them
+# (paper, Eq. 1): for every transport from buffer o to buffer d
+#
+#     q = ρ g / (R A_o) (V_o − V_o,min)      (linear reservoir)
+#     n = m_o / V_o · q                       (complete mixing)
+#     dV_o/dt −= q,  dV_d/dt += q,  dm_o/dt −= n,  dm_d/dt += n
+#
+# plus the prescribed inputs. Origins, destinations and parameters come from the same
+# model object as the discrete simulation, so both describe the same system, but the
+# right-hand side does not use the incidence-matrix product or the time step. Solved
+# with an adaptive Runge-Kutta method at tight tolerances, it measures the
+# time-discretization error of the HFGT simulation.
 
 using DifferentialEquations, LinearAlgebra
 
-ρ = 1000.0   # density of water (kg/m^3)
-g = 9.81     # gravitational acceleration (m/s^2)
+function simulate_ode(myLFES, QB0; reltol = 1e-9, abstol = 1e-6)
+    nb = myLFES.numBuffers
+    ΔT, K = myLFES.deltaT, myLFES.numOptTimeSteps
 
-# Buffers: 1 = Lake 1, 2 = Point 1, 3 = Point 2 (water rows of QB)
-A    = myLFES.area[1:3]           # surface areas (m^2)
-z    = myLFES.elevation[1:3]      # elevations (m)
-Vmin = myLFES.QBminFlow[1:3]      # volumes below which no outflow occurs (m^3)
+    # Transports governed by the outflow law: (origin, destination, ρg/(R A_o), V_o,min)
+    edges = Tuple{Int,Int,Float64,Float64}[]
+    for w in resistance_caps(myLFES)
+        o, d = origin_row(myLFES, w), destination_row(myLFES, w)
+        push!(edges, (o, d, RHO_G * myLFES.reciprocalResistance[w, w] / myLFES.area[o],
+                      myLFES.QBminFlow[o]))
+    end
 
-# Resistances of the two water transport capabilities, in XML order:
-# River Segment 1 (Lake 1 -> Point 1), River Segment 2 (Point 1 -> Point 2)
-res_caps = findall(!iszero, diag(myLFES.hasResistance))
-R1, R2   = 1 ./ diag(myLFES.reciprocalResistance)[res_caps]
+    # Prescribed inputs: destination row and piecewise-constant series (per time step)
+    exo    = findall(!iszero, diag(myLFES.DUMinus))
+    dest   = [destination_row(myLFES, ψ) for ψ in exo]
+    inputs = Matrix(myLFES.CUMinus[exo, :]) ./ Float64.(diag(myLFES.DUMinus)[exo])
 
-# Net water input to Lake 1 for each time step (m^3/s), from the exogenous constraint
-rain_cap    = findfirst(!iszero, diag(myLFES.DUMinus))
-rain_series = Vector(myLFES.CUMinus[rain_cap, :])
-Δt          = myLFES.deltaT
-Vdot_in(t)  = rain_series[clamp(Int(floor(t / Δt)) + 1, 1, length(rain_series))]
+    function rhs!(du, u, p, t)
+        fill!(du, 0.0)
+        k = clamp(floor(Int, t / ΔT) + 1, 1, K)
+        for j in eachindex(dest)
+            du[dest[j]] += inputs[j, k]
+        end
+        for (o, d, c, vmin) in edges
+            q = c * (u[o] - vmin)
+            n = (q > 0 && u[o] > 0) ? u[o + nb] / u[o] * q : 0.0
+            du[o]      -= q
+            du[d]      += q
+            du[o + nb] -= n
+            du[d + nb] += n
+        end
+    end
 
-head(V, i) = z[i] + (V - Vmin[i]) / A[i]
-
-function cstr!(du, u, p, t)
-    V1, V2, V3, m1, m2, m3 = u
-    q12 = max(ρ * g / R1 * (head(V1, 1) - head(V2, 2)), 0.0)   # Lake 1 -> Point 1
-    q23 = max(ρ * g / R2 * (head(V2, 2) - head(V3, 3)), 0.0)   # Point 1 -> Point 2
-    n12 = m1 / V1 * q12                                         # complete mixing
-    n23 = m2 / V2 * q23
-    du[1] = Vdot_in(t) - q12
-    du[2] = q12 - q23
-    du[3] = q23
-    du[4] = -n12
-    du[5] = n12 - n23
-    du[6] = n23
+    T      = K * ΔT
+    season = (K ÷ 4) * ΔT                               # inputs change every season
+    stops  = collect(season:season:T)
+    prob   = ODEProblem(rhs!, Float64.(QB0), (0.0, Float64(T)))
+    sol    = solve(prob, Tsit5(); saveat = 0.0:ΔT:T, tstops = stops,
+                   reltol = reltol, abstol = abstol)
+    return reduce(hcat, sol.u)                          # rows = QB rows, columns = time steps
 end
-
-nb  = myLFES.numBuffers
-u0  = [myLFES.QBinitCond[1:3]; myLFES.QBinitCond[nb+1:nb+3]]
-tspan = (0.0, myLFES.numOptTimeSteps * Δt)
-prob  = ODEProblem(cstr!, u0, tspan)
-sol   = solve(prob, Tsit5(); saveat = 0:Δt:tspan[2], tstops = 0:Δt:tspan[2],
-              reltol = 1e-8, abstol = 1e-6)
-
-V_lake_sol  = sol[1, :]
-V_point_sol = sol[2, :]
-m_lake_sol  = sol[4, :]
-conc_lake_sol = m_lake_sol ./ V_lake_sol
