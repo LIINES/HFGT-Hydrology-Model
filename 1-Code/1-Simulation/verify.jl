@@ -1,8 +1,9 @@
 # verify.jl
 # Numerical verification (paper, Table "Verification"): every example is run with
 # ΔT = 24, 6, 1 and 0.25 h from the same spun-up initial state and compared with the
-# continuous-time reference solution. Runs with ΔT longer than the shortest response
-# time are not stopped here (strict = false), so the table shows what happens to them.
+# continuous-time reference solution. ΔT longer than the shortest response time gives a
+# warning, and violations are reported rather than stopping the run (strict = false), so
+# the table shows what happens at each time step.
 # Author: Megan S. Harris
 # Date: December 2026
 
@@ -15,7 +16,7 @@ for n in 1:3
     Q0, years = initial_storages(m1)
     for dT in timesteps
         m, _ = build_lfes(n; deltaT = dT)
-        τmin = check_time_step(m; strict = false)
+        τmin = check_time_step(m)
         runtime = @elapsed r = simulate_hfgt(m, Q0; strict = false)
         ode = simulate_ode(m, Q0)
         stable = all(isfinite, r.QB) && maximum(abs, r.QB) < 1e15

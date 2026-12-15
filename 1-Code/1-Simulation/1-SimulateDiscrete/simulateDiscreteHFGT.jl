@@ -16,15 +16,17 @@ using SparseArrays, LinearAlgebra
 include("loadDeviceModelsDiscrete.jl")
 
 """
-Check that ΔT is no longer than the shortest response time of any buffer that drains.
-Returns that shortest response time (s). With strict = true, stops otherwise.
+Warn if ΔT is longer than the shortest response time of any buffer that drains
+(paper, Algorithm 1). ΔT ≤ τ is sufficient, not necessary, for every storage to stay at
+or above its threshold, so a longer ΔT is a warning, not an error; simulate_hfgt checks
+every time step for an actual violation. Returns that shortest response time (s).
 """
-function check_time_step(myLFES; strict = true)
+function check_time_step(myLFES)
     _, τ = response_times(myLFES)
     τmin = minimum(τ)
-    if myLFES.deltaT > τmin && strict
-        error("ΔT = $(myLFES.deltaT) s is longer than the shortest response time " *
-              "τ = $(round(τmin, digits = 1)) s. Shorten the time step.")
+    if myLFES.deltaT > τmin
+        @warn "ΔT = $(myLFES.deltaT) s is longer than the shortest response time " *
+              "τ = $(round(τmin, digits = 1)) s. Storages may fall below their thresholds."
     end
     return τmin
 end

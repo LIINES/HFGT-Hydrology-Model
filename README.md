@@ -54,9 +54,10 @@ include("1-Code/1-Simulation/load_simulation1.jl")
 include("1-Code/1-Simulation/load_simulation2.jl")
 include("1-Code/1-Simulation/load_simulation3.jl")
 include("1-Code/1-Simulation/verify.jl")
+include("1-Code/1-Simulation/check_receiving_water.jl")
 ```
 
-Each example script spins the system up, simulates 52 weeks with a 1 h time step, solves the continuous-time reference, and prints its checks: model size and run time, spin-up years, water and nitrogen balance residuals, the smallest depth above any outlet, the difference from the continuous reference, and the range of depth and total nitrogen in every lake. It writes its figure to `0-Data/2-FinalData/LakeConcentrations/` and its time series and parameter table to `0-Data/2-FinalData/Results/`. `verify.jl` writes `0-Data/2-FinalData/Results/verification.csv`.
+Each example script spins the system up, simulates 52 weeks with a 1 h time step, solves the continuous-time reference, and prints its checks: model size and run time, spin-up years, water and nitrogen balance residuals, the smallest depth above any outlet, the difference from the continuous reference, and the range of depth and total nitrogen in every lake. It writes its figure to `0-Data/2-FinalData/LakeConcentrations/` and its time series and parameter table to `0-Data/2-FinalData/Results/`. `verify.jl` writes `0-Data/2-FinalData/Results/verification.csv`. `check_receiving_water.jl` reruns each example with a much larger starting storage in the receiving water and confirms that every other storage follows the same path and the discharge is unchanged (the receiving water is the only element not spun up).
 
 ## Model
 
@@ -64,7 +65,7 @@ The scripts implement the simplified HFNMCF of the paper (Eq. 14) as an explicit
 
 - **Outflow law (linear reservoir).** For every water transport capability, `U = ρ g R⁻¹ (M⁻)ᵀ A⁻¹ (Q − Q_min)`: the flow out of a buffer is the volume of water above its outlet divided by its response time `τ = R A / (ρ g)`. There is no maximum, minimum or elevation in the law; every outlet is assumed to drain freely.
 - **Mixing.** Each nitrogen transport firing equals the water firing times the nitrogen concentration of the origin buffer. Mixing firings are zero.
-- **Nonnegativity (Eq. 14i).** The scripts stop if ΔT is longer than the shortest response time, and at any time step in which a storage or firing is negative or a buffer falls below its threshold volume. No value is clipped, capped or reset.
+- **Nonnegativity (Eq. 14i).** The scripts warn if ΔT is longer than the shortest response time (a sufficient, not necessary, condition), and stop at any time step in which a storage or firing is negative or a buffer falls below its threshold volume. No value is clipped, capped or reset.
 - **Spin-up.** Initial storages come from repeating the annual inputs until the state at the start of the year changes by less than 0.1 %. In Examples 1 and 2, which have no nitrogen input, the lakes are then given their initial nitrogen concentrations.
 - **Continuous reference.** `differential-solution.jl` writes the same physics element by element and solves it with an adaptive Runge–Kutta method (Tsit5, relative tolerance 10⁻⁹), which measures the time-discretization error of the HFGT simulation.
 
